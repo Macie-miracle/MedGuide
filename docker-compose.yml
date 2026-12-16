@@ -1,0 +1,43 @@
+# Local development stack: Postgres + pgvector, Redis, MinIO (S3), and the API.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: mediguide
+      POSTGRES_PASSWORD: mediguide
+      POSTGRES_DB: mediguide
+    ports: ["5432:5432"]
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mediguide"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-mediguide}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-mediguide-dev-only}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio-data:/data]
+
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      MEDIGUIDE_DATABASE_URL: postgresql+psycopg://mediguide:mediguide@db:5432/mediguide
+      MEDIGUIDE_REDIS_URL: redis://redis:6379/0
+      MEDIGUIDE_S3_ENDPOINT: http://minio:9000
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+
+volumes:
+  db-data:
+  minio-data:

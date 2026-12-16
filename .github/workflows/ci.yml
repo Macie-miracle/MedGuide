@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: mediguide
+          POSTGRES_PASSWORD: mediguide
+          POSTGRES_DB: mediguide_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mediguide"
+          --health-interval 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      MEDIGUIDE_DATABASE_URL: postgresql+psycopg://mediguide:mediguide@localhost:5432/mediguide_test
+      MEDIGUIDE_JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: uv pip install --system -e ".[dev]"
+      - name: Lint
+        run: ruff check . && ruff format --check .
+      - name: Tests (includes migration down/up)
+        run: pytest -q
+      - name: Models match migrations
+        run: alembic check
+      - name: Docker image builds
+        run: docker build -t mediguide-api .
