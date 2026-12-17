@@ -1,0 +1,120 @@
+{
+  "GET /api/v1/digest": {
+    "date": "2026-12-17",
+    "timezone": "Asia/Phnom_Penh",
+    "mode": "public",
+    "disclaimer": "Information only, not medical advice. Ask a doctor or pharmacist about your own treatment.",
+    "urgent": [
+      {
+        "id": "d8342c8e-ec51-4a2a-949f-0d67401ce65d",
+        "event_type": "recall",
+        "headline": "Recall: amlodipine",
+        "summary": "There is a recall notice about amlodipine. Do not stop taking your medicine without advice. Ask your pharmacist or doctor.",
+        "drug_name": "amlodipine",
+        "brand_name": null,
+        "medicine_id": "0bb5029f-aaca-4087-a8c0-ac03cd181c3b",
+        "atc_code": "C08CA01",
+        "icd11_codes": [
+          "BA00",
+          "BA40"
+        ],
+        "region": "US",
+        "event_date": "2026-12-14",
+        "sources": [
+          "https://api.fda.gov/drug/enforcement.json?sort=report_date:desc&limit=50#D-SAMPLE-0002",
+          "https://www.fda.gov/sample/amlodipine-recall"
+        ],
+        "is_urgent": true,
+        "is_sponsored": false,
+        "published_at": "2026-12-17T11:49:10.223632+00:00"
+      }
+    ],
+    "sections": [
+      {
+        "event_type": "recall",
+        "items": [
+          {
+            "id": "d8342c8e-ec51-4a2a-949f-0d67401ce65d",
+            "event_type": "recall",
+            "headline": "Recall: amlodipine",
+            "summary": "There is a recall notice about amlodipine. Do not stop taking your medicine without advice. Ask your pharmacist or doctor.",
+            "drug_name": "amlodipine",
+            "brand_name": null,
+            "medicine_id": "0bb5029f-aaca-4087-a8c0-ac03cd181c3b",
+            "atc_code": "C08CA01",
+            "icd11_codes": [
+              "BA00",
+              "BA40"
+            ],
+            "region": "US",
+            "event_date": "2026-12-14",
+            "sources": [
+              "https://api.fda.gov/drug/enforcement.json?sort=report_date:desc&limit=50#D-SAMPLE-0002",
+              "https://www.fda.gov/sample/amlodipine-recall"
+            ],
+            "is_urgent": true,
+            "is_sponsored": false,
+            "published_at": "2026-12-17T11:49:10.223632+00:00"
+          },
+          {
+            "id": "2692f9dd-ae66-482d-a091-f5b198dc5592",
+            "event_type": "recall",
+            "headline": "Recall: metformin",
+            "summary": "There is a recall notice about metformin. Do not stop taking your medicine without advice. Ask your pharmacist or doctor.",
+            "drug_name": "metformin",
+            "brand_name": null,
+            "medicine_id": "163ddb3c-21d8-43cf-bf06-7b77c3f9d403",
+            "atc_code": "A10BA02",
+            "icd11_codes": [
+              "5A11"
+            ],
+            "region": "US",
+            "event_date": "2026-12-11",
+            "sources": [
+              "https://api.fda.gov/drug/enforcement.json?sort=report_date:desc&limit=50#D-SAMPLE-0001"
+            ],
+            "is_urgent": false,
+            "is_sponsored": false,
+            "published_at": "2026-12-17T11:49:10.219782+00:00"
+          }
+        ]
+      }
+    ],
+    "sponsored": [],
+    "count": 2
+  },
+  "GET /api/v1/alerts/active": {
+    "disclaimer": "Information only, not medical advice. Ask a doctor or pharmacist about your own treatment.",
+    "emergency_number": "119",
+    "items": [
+      {
+        "id": "d8342c8e-ec51-4a2a-949f-0d67401ce65d",
+        "event_type": "recall",
+        "headline": "Recall: amlodipine",
+        "summary": "There is a recall notice about amlodipine. Do not stop taking your medicine without advice. Ask your pharmacist or doctor.",
+        "drug_name": "amlodipine",
+        "brand_name": null,
+        "medicine_id": "0bb5029f-aaca-4087-a8c0-ac03cd181c3b",
+        "atc_code": "C08CA01",
+        "icd11_codes": [
+          "BA00",
+          "BA40"
+        ],
+        "region": "US",
+        "event_date": "2026-12-14",
+        "sources": [
+          "https://api.fda.gov/drug/enforcement.json?sort=report_date:desc&limit=50#D-SAMPLE-0002",
+          "https://www.fda.gov/sample/amlodipine-recall"
+        ],
+        "is_urgent": true,
+        "is_sponsored": false,
+        "published_at": "2026-12-17T11:49:10.223632+00:00"
+      }
+    ]
+  },
+  "GET /api/v1/trends/latest": {
+    "period": "week",
+    "period_start": "2026-12-14",
+    "narrative": "6 medicine events this period (previous period: 0)."
+  }
+}

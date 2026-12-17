@@ -1,0 +1,5 @@
+2026-12-17 11:49:11,937 INFO mediguide.pipeline pipeline recall_fast run 8ee607bf-b0c4-4160-a3e9-0cebf5080556 started by cli
+2026-12-17 11:49:11,951 INFO httpx HTTP Request: GET https://api.fda.gov/robots.txt "HTTP/1.1 404 Not Found"
+2026-12-17 11:49:11,951 INFO httpx HTTP Request: GET https://api.fda.gov/drug/enforcement.json?sort=report_date:desc&limit=50 "HTTP/1.1 200 OK"
+2026-12-17 11:49:11,959 INFO mediguide.pipeline collector: 0 new documents
+2026-12-17 11:49:11,964 INFO mediguide.pipeline pipeline run 8ee607bf-b0c4-4160-a3e9-0cebf5080556 finished: succeeded {'sources_ok': 1, 'documents_new': 0, 'documents_seen_before': 2, 'triggered_by': 'cli'}

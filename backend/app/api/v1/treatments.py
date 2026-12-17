@@ -116,6 +116,7 @@ def get_disease(
         select(PatientGuide)
         .join(patient_guide_disease, patient_guide_disease.c.patient_guide_id == PatientGuide.id)
         .where(patient_guide_disease.c.disease_id == d.id)
+        .order_by(PatientGuide.patient_type)
     ).all()
 
     return {

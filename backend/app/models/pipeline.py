@@ -47,6 +47,13 @@ class Source(Base, UUIDPk, Timestamps):
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     robots_checked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     terms_note: Mapped[str | None] = mapped_column(Text)
+    last_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def approved(self) -> bool:
+        """Only enabled sources whose robots.txt and terms an admin has checked are fetched."""
+        return self.enabled and self.robots_checked
 
 
 class PipelineRun(Base, UUIDPk, Timestamps):
@@ -70,6 +77,9 @@ class RawItem(Base, UUIDPk, Timestamps):
     run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pipeline_run.id"), index=True)
     url: Mapped[str] = mapped_column(Text, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    title: Mapped[str | None] = mapped_column(Text)
+    body: Mapped[str | None] = mapped_column(Text)
+    published_hint: Mapped[date | None] = mapped_column(Date)
     s3_key: Mapped[str | None] = mapped_column(Text)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
@@ -83,6 +93,7 @@ class NewsItem(Base, UUIDPk, Timestamps):
         ForeignKey("manufacturer.id"), index=True
     )
     event_type: Mapped[EventType] = mapped_column(pg_enum(EventType), nullable=False)
+    headline: Mapped[dict | None] = mapped_column(JSONB)
     drug_name: Mapped[str | None] = mapped_column(Text)
     brand_name: Mapped[str | None] = mapped_column(Text)
     atc_code: Mapped[str | None] = mapped_column(ForeignKey("atc_code.code"), index=True)

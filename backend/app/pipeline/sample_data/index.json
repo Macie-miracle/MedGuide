@@ -1,0 +1,8 @@
+{
+  "https://api.fda.gov/drug/enforcement.json?sort=report_date:desc&limit=50": ["openfda_enforcement.json", "application/json"],
+  "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/medwatch/rss.xml": ["medwatch.xml", "application/rss+xml"],
+  "https://www.who.int/teams/regulation-prequalification/incidents-and-SF/full-list-of-who-medical-product-alerts": ["who_alerts.html", "text/html"],
+  "https://news.example.org/pharmacy/feed.xml": ["trade_news.xml", "application/rss+xml"],
+  "https://www.example.com/newsroom/launch": ["manufacturer_launch.html", "text/html"],
+  "https://www.ddfcambodia.com/robots.txt": ["robots_disallow.txt", "text/plain"]
+}
