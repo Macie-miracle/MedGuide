@@ -19,6 +19,7 @@ from app.core import audit
 from app.core.db import SessionLocal
 from app.models import AuditEvent, PipelineRun
 from app.models.enums import ActorType, RunKind, RunStatus
+from app.notify.delivery import deliver_pending
 from app.pipeline.fetchers import make_http_client
 from app.pipeline.graph import build_graph
 from app.pipeline.nodes import RunContext
@@ -34,6 +35,9 @@ def run_pipeline(
     http: httpx.Client | None = None,
     triggered_by: str = "scheduler",
     run_id=None,
+    deliver: bool = True,
+    push=None,
+    email=None,
 ) -> PipelineRun:
     own_db = db is None
     db = db or SessionLocal()
@@ -77,6 +81,15 @@ def run_pipeline(
                 run_id=run.id,
                 output={"error": f"{type(exc).__name__}: {exc}"[:500]},
             )
+        if deliver and ctx.stats.get("notifications_queued"):
+            # Send at once rather than waiting for the delivery job: this is what keeps an
+            # urgent recall inside the 15-minute alert target.
+            try:
+                sent = deliver_pending(db, push, email)
+                ctx.stats.update({f"delivery_{k}": v for k, v in sent.items()})
+            except Exception:  # the delivery job retries anything left queued
+                db.rollback()
+                log.exception("immediate delivery after run %s failed", run.id)
         run.finished_at = datetime.now(UTC)
         run.stats = {**dict(ctx.stats), "triggered_by": triggered_by}
         audit.record(

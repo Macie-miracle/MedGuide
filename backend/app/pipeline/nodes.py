@@ -22,6 +22,7 @@ from app.models import (
     AtcCode,
     Brand,
     Icd11Entity,
+    Manufacturer,
     Medicine,
     MedicineAtc,
     NewsItem,
@@ -44,6 +45,7 @@ from app.models.enums import (
     SourceTrust,
     TrendPeriod,
 )
+from app.notify.matching import queue_for_item
 from app.pipeline.fetchers import FetchError, fetch_source
 
 log = logging.getLogger("mediguide.pipeline")
@@ -433,6 +435,12 @@ def classify(ctx: RunContext, state: PipelineState) -> PipelineState:
             for code in icd_ok:
                 ctx.db.add(NewsItemIcd(news_item_id=news.id, icd11_code=code))
             news.is_urgent = bool(out.get("is_urgent")) or ex.get("recall_class") == "I"
+            if ex.get("manufacturer"):
+                news.manufacturer_id = ctx.db.scalar(
+                    select(Manufacturer.id).where(
+                        func.lower(Manufacturer.name) == ex["manufacturer"].strip().lower()
+                    )
+                )
             if med and news.brand_name:
                 sponsored = ctx.db.scalar(
                     select(Brand.is_sponsored).where(
@@ -560,8 +568,17 @@ def publish(ctx: RunContext, state: PipelineState) -> PipelineState:
             else:
                 news.status = NewsStatus.published
                 news.published_at = datetime.now(UTC)
+                ctx.db.flush()
                 ctx.stats["items_published"] += 1
-                action, out = "publisher.publish", {"is_urgent": news.is_urgent}
+                queued = queue_for_item(ctx.db, news)
+                ctx.stats["notifications_queued"] += queued
+                action, out = (
+                    "publisher.publish",
+                    {
+                        "is_urgent": news.is_urgent,
+                        "notifications_queued": queued,
+                    },
+                )
                 if news.is_urgent:
                     # Urgent items go out at once; a pharmacist double-checks afterwards.
                     ctx.db.add(

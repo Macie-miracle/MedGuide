@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, CITEXT
@@ -70,6 +71,8 @@ class DeviceToken(Base, UUIDPk, Timestamps):
 
 class Notification(Base, UUIDPk, Timestamps):
     __tablename__ = "notification"
+    # One notification per user, item and channel, so re-running fan-out is safe.
+    __table_args__ = (UniqueConstraint("user_id", "news_item_id", "channel"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("app_user.id", ondelete="CASCADE"), index=True
@@ -81,8 +84,15 @@ class Notification(Base, UUIDPk, Timestamps):
     )
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[NotificationStatus] = mapped_column(
-        pg_enum(NotificationStatus), nullable=False, default=NotificationStatus.queued
+        pg_enum(NotificationStatus), nullable=False, default=NotificationStatus.queued, index=True
     )
+    is_urgent: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Consent(Base, UUIDPk, Timestamps):
