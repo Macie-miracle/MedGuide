@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+  <title>SAMPLE MedWatch feed (synthetic)</title>
+  <link>https://www.fda.gov/safety/medwatch</link>
+  <description>Synthetic sample entries in RSS format.</description>
+  <item>
+    <title>[SAMPLE] FDA safety communication: ciprofloxacin boxed warning updated</title>
+    <link>https://www.fda.gov/sample/ciprofloxacin-safety-communication</link>
+    <pubDate>Tue, 15 Dec 2026 14:00:00 GMT</pubDate>
+    <description>&lt;p&gt;Sample text. The FDA is updating the boxed warning for ciprofloxacin to add a risk of aortic aneurysm in older adults. Health professionals should avoid ciprofloxacin in patients with a history of aneurysm unless no other treatment is available. Announced 2026-12-15.&lt;/p&gt;</description>
+  </item>
+  <item>
+    <title>[SAMPLE] Recall: amlodipine besylate tablets 10 mg (Sample Pharma Co.)</title>
+    <link>https://www.fda.gov/sample/amlodipine-recall</link>
+    <pubDate>Wed, 16 Dec 2026 09:00:00 GMT</pubDate>
+    <description>Sample text. Sample Pharma Co. is recalling amlodipine besylate tablets 10 mg (Class I) after a product mix-up. Recall initiated 2026-12-14. Report date 2026-12-16.</description>
+  </item>
+</channel>
+</rss>

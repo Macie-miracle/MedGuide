@@ -63,3 +63,32 @@ def login(client: TestClient, email: str, password: str = "correct-horse-battery
     r = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+# --- Agent pipeline helpers (step 3) -----------------------------------------------------
+@pytest.fixture
+def catalogue():
+    """Published starter catalogue plus the approved monitored sources."""
+    from app.seed import load as seed
+    from app.seed import sources as seed_sources
+
+    with SessionLocal() as s:
+        seed.run(s, publish=True)
+        seed_sources.run(s, approve=True)
+
+
+@pytest.fixture
+def run_daily(catalogue):
+    """Run the pipeline offline: fixture sources and the deterministic fake LLM."""
+    from app.agents.fake import FakeLLM
+    from app.models.enums import RunKind
+    from app.pipeline.fetchers import make_http_client
+    from app.pipeline.fixtures import RecordingTransport
+    from app.pipeline.runner import run_pipeline
+
+    def _run(kind=RunKind.daily, llm=None, transport=None):
+        transport = transport or RecordingTransport()
+        with make_http_client(transport()) as http:
+            return run_pipeline(kind, llm=llm or FakeLLM(), http=http, triggered_by="test")
+
+    return _run

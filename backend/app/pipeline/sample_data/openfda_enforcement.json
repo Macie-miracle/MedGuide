@@ -1,0 +1,29 @@
+{
+  "meta": {"disclaimer": "SAMPLE DATA - synthetic records in openFDA enforcement format"},
+  "results": [
+    {
+      "recall_number": "D-SAMPLE-0001",
+      "status": "Ongoing",
+      "classification": "Class II",
+      "product_description": "Metformin hydrochloride extended-release tablets USP, 500 mg, 100-count bottles, Sample Pharma Co.",
+      "reason_for_recall": "CGMP deviations: N-nitrosodimethylamine (NDMA) above the acceptable intake limit in lot SAMPLE-LOT-17.",
+      "recalling_firm": "Sample Pharma Co.",
+      "distribution_pattern": "Nationwide in the USA",
+      "recall_initiation_date": "20261211",
+      "report_date": "20261216",
+      "voluntary_mandated": "Voluntary: Firm initiated"
+    },
+    {
+      "recall_number": "D-SAMPLE-0002",
+      "status": "Ongoing",
+      "classification": "Class I",
+      "product_description": "Amlodipine besylate tablets 10 mg, 30-count blister packs, Sample Pharma Co.",
+      "reason_for_recall": "Product mix-up: a bottle labelled amlodipine 10 mg was found to contain a different medicine, which could cause serious harm.",
+      "recalling_firm": "Sample Pharma Co.",
+      "distribution_pattern": "Nationwide in the USA",
+      "recall_initiation_date": "20261214",
+      "report_date": "20261216",
+      "voluntary_mandated": "Voluntary: Firm initiated"
+    }
+  ]
+}

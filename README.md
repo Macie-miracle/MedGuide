@@ -15,8 +15,8 @@ Design (architecture, agent workflow, ERD, API outline):
 | --- | --- | --- |
 | 1 | Foundation: skeleton, Docker, 38-table schema + migration, auth, roles, CI | Done |
 | 2 | Medicine, ATC, disease and treatment APIs; version history; seed data (14 ATC groups) | Done |
-| 3 | Agent pipeline, source manager, review queue, audit, sample daily run | Next |
-| 4 | Subscriptions, push/email, recall fast lane (15-minute target) | |
+| 3 | Agent pipeline, source manager, review queue, audit, sample daily run | Done |
+| 4 | Subscriptions, push/email, recall fast lane (15-minute target) | Next |
 | 5 | AI assistant (RAG, Professional/Public modes, guardrails) | |
 | 6 | Next.js web + admin, React Native app | |
 | 7 | Pharmacy stock (FEFO), final tests, deployment docs | |
@@ -24,16 +24,21 @@ Design (architecture, agent workflow, ERD, API outline):
 ## Layout
 
 ```
-backend/            FastAPI API (and, from step 3, the agent worker)
+backend/            FastAPI API and the agent worker
   app/core/         settings, database, JWT, role checks, audit helper
   app/models/       SQLAlchemy models, 4 areas: catalog, treatment, pipeline, users/stock
-  app/api/v1/       routes: auth, medicines, atc, diseases/treatments, review, health
+  app/api/v1/       routes: auth, medicines, atc, diseases/treatments, review, sources,
+                    pipeline runs, digest/alerts/trends, health
   app/services/     medicine versioning and review logic, language and mode helpers
-  app/seed/         starter data (ATC tree, 93 medicines, diseases, guides) and loader
+  app/agents/       agent specs, versioned prompts (prompts/*.md), tools, Claude client, fake LLM
+  app/pipeline/     fetchers, LangGraph graph, nodes (one per agent), runner CLI, sample data
+  app/worker.py     scheduler: 06:00 daily run and 10-minute recall lane
+  app/seed/         starter data (ATC tree, 93 medicines, diseases, guides, sources) and loader
   app/cli/          admin commands
-  alembic/          migrations (0001 = full initial schema)
+  alembic/          migrations (0001 initial schema, 0002 pipeline text columns)
   tests/            pytest suite, runs real migrations against PostgreSQL
-docker-compose.yml  Postgres + pgvector, Redis, MinIO, API
+docs/sample-run/    logs and digest output from the offline sample run
+docker-compose.yml  Postgres + pgvector, Redis, MinIO, API, worker
 .github/workflows/  CI: lint, tests, migration drift check, Docker build
 ```
 
@@ -61,6 +66,56 @@ with an open review task, so a pharmacist-reviewer must check each one against i
 before it is published. Legal status values and ICD-11 codes also need checking against Cambodia
 DDF registration and the WHO ICD-11 browser.
 
+## Daily agent pipeline
+
+The worker (`python -m app.worker`, the `worker` service in Docker) runs the pipeline at
+**06:00 Asia/Phnom_Penh** every day and runs a **recall fast lane every 10 minutes** that only
+reads recall feeds. A Redis lock per run kind stops runs from overlapping. Admins can also start
+a run with `POST /api/v1/pipeline/runs`.
+
+```
+collect -> extract -> verify -> classify -> summarize -> publish (gate) -> trend (daily only)
+```
+
+| Agent | What it does | How |
+| --- | --- | --- |
+| Collector | Fetches approved sources (API/JSON, RSS, web page), honours robots.txt, stores new documents, skips ones already seen (content hash) | Code |
+| Extractor | Decides if a document reports a medicine event and pulls out drug, event type, region, date, recall class, key facts, regulatory fact vs marketing claim | Claude |
+| Verifier | Checks every extracted field against the source text, finds duplicates and corroborating items from other sources; rules then set confidence (official = high, secondary = medium unless an official source corroborates, marketing = low) | Claude + rules |
+| Classifier | Links the event to a catalogue medicine, ATC code and ICD-11 codes using two tools (`lookup_medicine`, `lookup_icd11`), and flags urgent and clinical changes. Ids and codes the model returns are checked against the database | Claude + tools |
+| Summarizer | Headline, professional summary and plain-language summary in English and Khmer; no personal dosing or diagnosis | Claude |
+| Publisher | The review gate. Sponsored or marketing items, clinical changes and anything below high confidence go to the pharmacist review queue. High-confidence regulatory items publish at once; urgent ones are queued as alerts and also get a post-publish check | Code |
+| Trend Analyst | Weekly counts by event type, ATC group and medicine, plus a short bilingual narrative | Claude |
+
+Every step writes an `audit_event` row with the run id, agent, model and prompt version, so any
+digest entry can be traced back to its source document and model output
+(`GET /api/v1/pipeline/runs/{id}` shows a run's full trail). Fetched text is treated as untrusted
+data: prompts say so, inputs are wrapped in tags, model output is schema-checked, and the publish
+decision is made by code, not by the model.
+
+**Claude settings.** Model `claude-opus-5-5` with adaptive thinking, an explicit effort level per
+agent, structured JSON output (`output_config.format`) and strict tools. Server-side refusal
+fallbacks are switched on (`fallbacks: "default"`), so if Claude declines a request on policy
+grounds the API retries it on a fallback model inside the same call; remove the `betas` and
+`fallbacks` arguments in `app/agents/llm.py` if you'd rather the item just fail and be logged.
+Credentials: run `ant auth login` for local development, or set `ANTHROPIC_API_KEY`.
+
+**Sources.** `python -m app.seed.sources` adds the starting list (openFDA recalls, FDA MedWatch,
+WHO Medical Product Alerts, Cambodia DDF, and two synthetic test sources) **disabled**. An admin
+checks each site's robots.txt and terms, previews it with `POST /api/v1/sources/{id}/test`, then
+approves it with `PATCH /api/v1/sources/{id}` (`enabled` and `robots_checked` true).
+
+**Sample run.** [`docs/sample-run/`](docs/sample-run/) holds the log, audit trail and digest output
+of an offline run against synthetic sample documents. To repeat it:
+
+```bash
+export MEDIGUIDE_LLM_PROVIDER=fake           # deterministic stand-in, no API calls
+python -m app.seed.load && python -m app.seed.sources --approve
+python -m app.pipeline.runner --kind daily --fixtures app/pipeline/sample_data --print-audit
+```
+
+Drop `MEDIGUIDE_LLM_PROVIDER=fake` to run the same documents through Claude.
+
 ## How medicine changes work
 
 Live records are never edited directly. `POST /api/v1/medicines` and `PUT /api/v1/medicines/{id}`
@@ -82,7 +137,14 @@ must cite a source and a verified date, or the proposal is rejected.
 | `GET /atc`, `/atc/{code}`, `/atc/{code}/medicines` | anyone | ATC browser |
 | `GET /diseases?q=`, `/diseases/{id}` | anyone | Overview, treatment options by goal, medicine classes, guides |
 | `GET /treatment-methods`, `/patient-guides?type=`, `/reference-topics` | anyone | |
-| `GET /review/tasks`, `/review/tasks/{id}`, `POST .../approve`, `.../reject` | reviewer, admin | Review queue |
+| `GET /review/tasks?entity_type=`, `/review/tasks/{id}`, `POST .../approve`, `.../reject` | reviewer, admin | Review queue for medicine changes and held digest items; approving a digest item can carry edits to its headline and summaries |
+| `GET /digest?date=` | anyone | Daily Digest for one local day: urgent items, sections by event type, sponsored items kept apart and labelled |
+| `GET /digest/items/{id}` | anyone (reviewers also see held items) | One digest item with its sources |
+| `GET /alerts/active?days=` | anyone | Urgent published items |
+| `GET /trends/latest?period=week` | anyone (metrics: professional+) | Latest trend report |
+| `GET/POST /sources`, `GET/PATCH /sources/{id}`, `POST /sources/{id}/test` | admin | Source manager |
+| `POST /pipeline/runs` | admin | Start a daily or recall run |
+| `GET /pipeline/runs`, `/pipeline/runs/{id}` | reviewer, admin | Run history and audit trail |
 
 Text comes back in Khmer when `Accept-Language: km` (or `?lang=km`) is sent and a Khmer value
 exists; otherwise English.
@@ -129,7 +191,9 @@ alembic check             # models and migrations agree
 | `MEDIGUIDE_DAILY_RUN_TIME` | `06:00` | Daily pipeline time, local |
 | `MEDIGUIDE_RECALL_POLL_MINUTES` | `10` | Recall fast-lane interval |
 | `MEDIGUIDE_S3_ENDPOINT`, `MEDIGUIDE_S3_BUCKET` | MinIO | Raw source snapshots |
-| `ANTHROPIC_API_KEY` | none | Agents and assistant (from step 3) |
+| `ANTHROPIC_API_KEY` | none | Claude API key for the agents (or use `ant auth login` locally) |
+| `MEDIGUIDE_LLM_PROVIDER` | `anthropic` | `fake` = offline deterministic stand-in for tests only |
+| `MEDIGUIDE_LLM_MODEL` | `claude-opus-5-5` | Model for the agents |
 
 ## Roles
 
@@ -147,4 +211,8 @@ append-only `audit_event` table, which a database trigger protects from updates 
 
 - Khmer disclaimer text is a draft translation; have a native-speaking pharmacist review it.
 - Confirm emergency number 119 and the DDF/MoH source pages.
+- Before enabling each monitored source, check its robots.txt and terms; confirm the FDA MedWatch
+  feed URL and the DDF announcements page.
+- Khmer summaries written by the Summarizer should be spot-checked by a Khmer-speaking pharmacist
+  during the first weeks; the "Sponsored" label's Khmer wording is a draft.
 - Check licence terms for the WHO ATC/DDD index and ICD-11 API before commercial use.

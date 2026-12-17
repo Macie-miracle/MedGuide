@@ -38,6 +38,19 @@ services:
       db: {condition: service_healthy}
       redis: {condition: service_started}
 
+  worker:
+    # Scheduler: 06:00 Asia/Phnom_Penh daily run + recall fast lane every 10 minutes.
+    build: ./backend
+    command: python -m app.worker
+    env_file: .env
+    environment:
+      MEDIGUIDE_DATABASE_URL: postgresql+psycopg://mediguide:mediguide@db:5432/mediguide
+      MEDIGUIDE_REDIS_URL: redis://redis:6379/0
+      MEDIGUIDE_S3_ENDPOINT: http://minio:9000
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+
 volumes:
   db-data:
   minio-data:

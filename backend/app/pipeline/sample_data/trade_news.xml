@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+  <title>Sample pharmacy trade news (synthetic)</title>
+  <link>https://news.example.org/pharmacy</link>
+  <description>Synthetic sample feed.</description>
+  <item>
+    <title>Pharmacies report amoxicillin oral suspension shortage</title>
+    <link>https://news.example.org/pharmacy/amoxicillin-shortage</link>
+    <pubDate>Tue, 15 Dec 2026 03:00:00 GMT</pubDate>
+    <description>Sample text. Several wholesalers in the region report a shortage of amoxicillin 250 mg/5 mL oral suspension since 2026-12-12, with supply expected to recover in January.</description>
+  </item>
+  <item>
+    <title>Pharmacy conference opens registration</title>
+    <link>https://news.example.org/pharmacy/conference</link>
+    <pubDate>Mon, 14 Dec 2026 03:00:00 GMT</pubDate>
+    <description>Sample text. Registration is open for the regional pharmacy practice conference next March.</description>
+  </item>
+</channel>
+</rss>

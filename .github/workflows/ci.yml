@@ -26,6 +26,7 @@ jobs:
     env:
       MEDIGUIDE_DATABASE_URL: postgresql+psycopg://mediguide:mediguide@localhost:5432/mediguide_test
       MEDIGUIDE_JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+      MEDIGUIDE_LLM_PROVIDER: fake  # CI never calls the Claude API
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

@@ -24,6 +24,15 @@ class Settings(BaseSettings):
     daily_run_time: str = "06:00"
     recall_poll_minutes: int = 10
 
+    # Agent pipeline. "anthropic" calls Claude; "fake" is a deterministic offline stand-in
+    # used by tests and the recorded sample run. It never ships to production.
+    llm_provider: str = "anthropic"
+    llm_model: str = "claude-opus-5-5"
+    llm_max_tool_rounds: int = 4
+    fetch_user_agent: str = "MediGuideBot/0.1 (+https://github.com/Macie-miracle/MedGuide)"
+    fetch_timeout_seconds: float = 20.0
+    corroboration_days: int = 14
+
     s3_endpoint: str = "http://localhost:9000"
     s3_bucket: str = "mediguide"
 
