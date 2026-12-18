@@ -193,3 +193,39 @@ class FakeLLM:
         if total < 5:
             text += " Counts are too small to show a trend."
         return {"narrative": {"en": text, "km": ""}, "highlights": lines}
+
+    # --- assistant ----------------------------------------------------------------------
+    def _assistant(self, p: dict, call, public: bool) -> dict:
+        q = p["question"].lower()
+        if public and re.search(r"how (much|many).*(should|can) i (take|give)|my dose", q):
+            return {
+                "answer": "I can't tell you your dose. Ask your pharmacist [1].",
+                "cited": [1],
+                "refusal": "personal_dosing",
+                "suggest_professional": True,
+            }
+        if re.search(r"do i have|what do i have|diagnose", q):
+            return {
+                "answer": "I can't diagnose. Please see a doctor.",
+                "cited": [],
+                "refusal": "diagnosis",
+                "suggest_professional": True,
+            }
+        words = {w for w in re.findall(r"[a-z]{4,}", q)}
+        best = max(
+            p["sources"],
+            key=lambda s: len(words & set(re.findall(r"[a-z]{4,}", s["text"].lower()))),
+        )
+        first = re.split(r"(?<=[.:])\s", best["text"], maxsplit=1)[0]
+        return {
+            "answer": f"{first} [{best['n']}]",
+            "cited": [best["n"]],
+            "refusal": None,
+            "suggest_professional": public,
+        }
+
+    def _assistant_public(self, p: dict, call) -> dict:
+        return self._assistant(p, call, public=True)
+
+    def _assistant_professional(self, p: dict, call) -> dict:
+        return self._assistant(p, call, public=False)

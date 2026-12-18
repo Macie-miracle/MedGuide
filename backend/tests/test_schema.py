@@ -23,7 +23,7 @@ from app.models.enums import (
     TechnologyType,
 )
 
-EXPECTED_TABLES = 38
+EXPECTED_TABLES = 40  # 38 from step 1 + chat_session, chat_message (step 5)
 
 
 def test_all_tables_exist():

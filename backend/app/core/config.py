@@ -49,6 +49,17 @@ class Settings(BaseSettings):
     deliver_every_minutes: int = 1
     alert_target_minutes: int = 15
 
+    # Assistant (step 5). Embeddings: "voyage" (Voyage AI, recommended) or "hash" (offline,
+    # keyword-like; fine for development and tests, weaker on paraphrases).
+    embedding_provider: str = "hash"
+    voyage_api_key: str | None = None
+    voyage_model: str = "voyage-3.5"
+    voyage_url: str = "https://api.voyageai.com/v1/embeddings"
+    assistant_top_k: int = 8
+    assistant_history_turns: int = 6
+    assistant_rate_per_minute: int = 20
+    news_index_days: int = 180
+
     s3_endpoint: str = "http://localhost:9000"
     s3_bucket: str = "mediguide"
 
