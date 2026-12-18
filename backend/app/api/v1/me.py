@@ -15,6 +15,8 @@ from app.models import (
     AppUser,
     AtcCode,
     Brand,
+    ChatSession,
+    Consent,
     DeviceToken,
     Icd11Entity,
     Manufacturer,
@@ -22,7 +24,7 @@ from app.models import (
     Notification,
     Subscription,
 )
-from app.models.enums import Channel, Mode, Role, SubscriptionTarget
+from app.models.enums import Channel, ConsentKind, Mode, Role, SubscriptionTarget
 from app.schemas.notify import DeviceIn, SubscriptionIn, SubscriptionPatch
 from app.services.i18n import get_lang, pick
 
@@ -215,3 +217,46 @@ def mark_read(
     n.read_at = n.read_at or datetime.now(UTC)
     db.commit()
     return {"id": str(n.id), "read": True}
+
+
+@router.get("/consents")
+def list_consents(user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    active = set(
+        db.scalars(
+            select(Consent.kind).where(Consent.user_id == user.id, Consent.revoked_at.is_(None))
+        )
+    )
+    return {k.value: k in active for k in ConsentKind}
+
+
+@router.post("/consents/{kind}", status_code=status.HTTP_201_CREATED)
+def grant_consent(
+    kind: ConsentKind, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict:
+    exists = db.scalar(
+        select(Consent).where(
+            Consent.user_id == user.id, Consent.kind == kind, Consent.revoked_at.is_(None)
+        )
+    )
+    if exists is None:
+        db.add(Consent(user_id=user.id, kind=kind))
+        db.commit()
+    return {kind.value: True}
+
+
+@router.delete("/consents/{kind}")
+def revoke_consent(
+    kind: ConsentKind, user: AppUser = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict:
+    """Revoking chat-history consent also deletes every stored chat."""
+    for c in db.scalars(
+        select(Consent).where(
+            Consent.user_id == user.id, Consent.kind == kind, Consent.revoked_at.is_(None)
+        )
+    ):
+        c.revoked_at = datetime.now(UTC)
+    deleted = 0
+    if kind == ConsentKind.store_chat_history:
+        deleted = db.execute(delete(ChatSession).where(ChatSession.user_id == user.id)).rowcount
+    db.commit()
+    return {kind.value: False, "chats_deleted": deleted}

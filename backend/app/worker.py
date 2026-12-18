@@ -50,6 +50,8 @@ def locked_run(kind: RunKind, r=None) -> bool:
             log.info("skip %s run: another run holds the lock", kind.value)
             return False
         run_pipeline(kind, triggered_by="scheduler")
+        if kind == RunKind.daily:
+            reindex_job()  # today's digest becomes searchable by the assistant
         return True
 
 
@@ -61,6 +63,15 @@ def deliver_job() -> None:
 
     with SessionLocal() as db:
         deliver_pending(db)
+
+
+def reindex_job() -> None:
+    """Refresh the assistant's knowledge index (only changed chunks are re-embedded)."""
+    from app.assistant.index import reindex
+    from app.core.db import SessionLocal
+
+    with SessionLocal() as db:
+        reindex(db)
 
 
 def check_alert_budget() -> None:
@@ -103,6 +114,9 @@ def build_scheduler() -> BlockingScheduler:
         id="deliver",
         max_instances=1,
         coalesce=True,
+    )
+    sched.add_job(
+        reindex_job, IntervalTrigger(minutes=60), id="reindex", max_instances=1, coalesce=True
     )
     return sched
 

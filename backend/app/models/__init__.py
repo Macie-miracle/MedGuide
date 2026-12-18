@@ -1,5 +1,6 @@
 """Import every model so Base.metadata knows all tables (used by Alembic and tests)."""
 
+from app.models.assistant import ChatMessage, ChatSession
 from app.models.base import Base
 from app.models.catalog import (
     AtcCode,

@@ -208,6 +208,7 @@ class EmbeddingChunk(Base, UUIDPk, Timestamps):
             postgresql_using="hnsw",
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
+        UniqueConstraint("entity_type", "entity_id", "lang", "chunk_key"),
     )
 
     entity_type: Mapped[str] = mapped_column(Text, nullable=False)
@@ -215,3 +216,10 @@ class EmbeddingChunk(Base, UUIDPk, Timestamps):
     lang: Mapped[str] = mapped_column(String(2), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMS), nullable=False)
+    # Step 5: what the assistant needs to cite a chunk and to keep Public mode safe.
+    chunk_key: Mapped[str] = mapped_column(Text, nullable=False, server_default="main")
+    title: Mapped[str | None] = mapped_column(Text)
+    citation: Mapped[dict | None] = mapped_column(JSONB)
+    audience: Mapped[str] = mapped_column(String(16), nullable=False, server_default="all")
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    embedding_model: Mapped[str | None] = mapped_column(Text)

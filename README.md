@@ -17,8 +17,8 @@ Design (architecture, agent workflow, ERD, API outline):
 | 2 | Medicine, ATC, disease and treatment APIs; version history; seed data (14 ATC groups) | Done |
 | 3 | Agent pipeline, source manager, review queue, audit, sample daily run | Done |
 | 4 | Subscriptions, push/email, recall fast lane (15-minute target) | Done |
-| 5 | AI assistant (RAG, Professional/Public modes, guardrails) | Next |
-| 6 | Next.js web + admin, React Native app | |
+| 5 | AI assistant (RAG, Professional/Public modes, guardrails) | Done |
+| 6 | Next.js web + admin, React Native app | Next |
 | 7 | Pharmacy stock (FEFO), final tests, deployment docs | |
 
 ## Layout
@@ -32,11 +32,13 @@ backend/            FastAPI API and the agent worker
   app/services/     medicine versioning and review logic, language and mode helpers
   app/agents/       agent specs, versioned prompts (prompts/*.md), tools, Claude client, fake LLM
   app/pipeline/     fetchers, LangGraph graph, nodes (one per agent), runner CLI, sample data
+  app/assistant/    knowledge index, embeddings, hybrid retrieval, guardrails, answer agent
   app/notify/       subscription matching, fan-out, push (Expo) and email (SMTP) delivery
   app/worker.py     scheduler: 06:00 daily run, 10-minute recall lane, 1-minute delivery
   app/seed/         starter data (ATC tree, 93 medicines, diseases, guides, sources) and loader
   app/cli/          admin commands
-  alembic/          migrations (0001 initial schema, 0002 pipeline text, 0003 delivery)
+  alembic/          migrations (0001 initial schema, 0002 pipeline text, 0003 delivery,
+                    0004 assistant)
   tests/            pytest suite, runs real migrations against PostgreSQL
 docs/sample-run/    logs and digest output from the offline sample run
 docker-compose.yml  Postgres + pgvector, Redis, MinIO, API, worker
@@ -143,6 +145,44 @@ the poll interval leaves less than 3 minutes of the target. Tests measure time f
 a recall to sending its push. Recalls held for a pharmacist (for example from a secondary source)
 wait for that review, by design.
 
+## AI assistant
+
+`POST /api/v1/assistant/ask` answers questions **only from MediGuide's own published data**:
+medicines, disease pages, patient guides, reference topics, treatment methods and the last 180
+days of the Daily Digest. Every fact in an answer carries a numbered citation that links to the
+MediGuide page and its original sources.
+
+How an answer is made:
+
+1. **Emergency check (code, before anything else).** Words such as chest pain, can't breathe,
+   overdose, poisoning, seizure or suicide, in English or Khmer, get an immediate reply with the
+   emergency number (119) and no model call. The Khmer word list is a draft for clinical review.
+2. **Retrieval.** The question is matched against the knowledge index by vector similarity and by
+   keyword (trigram) match, and the two rankings are fused. Public mode never sees chunks marked
+   for professionals (dosing notes, interaction management, professional summaries).
+3. **Claude** (`claude-opus-5-5`, structured output, refusal fallbacks on) answers from the
+   numbered sources with a mode-specific prompt (`app/assistant/prompts/`). Public mode: plain
+   language, no diagnosis, no personal doses, no advice to start or stop a medicine.
+   Professional mode: concise, with the cautions the sources mention.
+4. **Checks in code after the model.** Citations must point at real sources (others are removed
+   and the rest renumbered); an answer that cites nothing is replaced with "not in MediGuide's
+   sources"; a Public-mode answer that tells the reader to take a dose is replaced with a
+   referral to their pharmacist or doctor.
+
+Modes follow the user: anonymous and Public-role users always get Public mode. Answers include
+the disclaimer. **Chats are stored only for signed-in users who turn on the
+`store_chat_history` consent** (`POST /api/v1/me/consents/store_chat_history`); revoking it deletes
+every stored chat. Otherwise the app sends recent turns with each question and nothing is kept.
+The audit log records each answer's mode, outcome and sources used, never the question text.
+Each user or IP gets 20 questions a minute.
+
+**Knowledge index.** `python -m app.assistant.index` builds it; the worker refreshes it every hour
+and after the daily run, re-embedding only chunks whose text changed. Embeddings: set
+`MEDIGUIDE_EMBEDDING_PROVIDER=voyage` and `MEDIGUIDE_VOYAGE_API_KEY` for Voyage AI embeddings
+(recommended). The default, `hash`, needs no service and works offline, but matches words rather
+than meaning, so paraphrased questions find less. Switching provider re-embeds everything on the
+next run.
+
 ## How medicine changes work
 
 Live records are never edited directly. `POST /api/v1/medicines` and `PUT /api/v1/medicines/{id}`
@@ -175,6 +215,9 @@ must cite a source and a verified date, or the proposal is rejected.
 | `GET/POST /me/subscriptions`, `PATCH/DELETE /me/subscriptions/{id}` | signed in | Alert subscriptions |
 | `POST /me/devices`, `DELETE /me/devices?token=` | signed in | Register or remove a push token |
 | `GET /me/notifications?unread=`, `POST /me/notifications/{id}/read` | signed in | In-app alert feed |
+| `POST /assistant/ask` | anyone | Ask the assistant; body `question`, optional `mode`, `lang`, `session_id`, `history` |
+| `GET /assistant/sessions`, `GET/DELETE /assistant/sessions/{id}` | signed in | Stored chats (with consent) |
+| `GET /me/consents`, `POST/DELETE /me/consents/{kind}` | signed in | Consents, including chat history |
 
 Text comes back in Khmer when `Accept-Language: km` (or `?lang=km`) is sent and a Khmer value
 exists; otherwise English.
@@ -231,6 +274,9 @@ alembic check             # models and migrations agree
 | `MEDIGUIDE_EMAIL_FROM` | placeholder | Sender address for alerts |
 | `MEDIGUIDE_APP_BASE_URL` | `http://localhost:3000` | Links in emails |
 | `MEDIGUIDE_ALERT_TARGET_MINUTES` | `15` | Used for the start-up budget check |
+| `MEDIGUIDE_EMBEDDING_PROVIDER` | `hash` | `voyage` for Voyage AI embeddings (recommended in production) |
+| `MEDIGUIDE_VOYAGE_API_KEY`, `MEDIGUIDE_VOYAGE_MODEL` | none, `voyage-3.5` | Voyage AI settings |
+| `MEDIGUIDE_ASSISTANT_RATE_PER_MINUTE` | `20` | Questions per user or IP per minute |
 
 ## Roles
 
@@ -250,6 +296,7 @@ append-only `audit_event` table, which a database trigger protects from updates 
 - Confirm emergency number 119 and the DDF/MoH source pages.
 - Before enabling each monitored source, check its robots.txt and terms; confirm the FDA MedWatch
   feed URL and the DDF announcements page.
+- Review the assistant's Khmer emergency words and replies with a Khmer-speaking clinician.
 - Khmer summaries written by the Summarizer should be spot-checked by a Khmer-speaking pharmacist
   during the first weeks; the "Sponsored" label's Khmer wording is a draft.
 - Check licence terms for the WHO ATC/DDD index and ICD-11 API before commercial use.
