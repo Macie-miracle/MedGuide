@@ -86,9 +86,9 @@ def run_daily(catalogue):
     from app.pipeline.fixtures import RecordingTransport
     from app.pipeline.runner import run_pipeline
 
-    def _run(kind=RunKind.daily, llm=None, transport=None):
+    def _run(kind=RunKind.daily, llm=None, transport=None, **kw):
         transport = transport or RecordingTransport()
         with make_http_client(transport()) as http:
-            return run_pipeline(kind, llm=llm or FakeLLM(), http=http, triggered_by="test")
+            return run_pipeline(kind, llm=llm or FakeLLM(), http=http, triggered_by="test", **kw)
 
     return _run

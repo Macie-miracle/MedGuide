@@ -16,8 +16,8 @@ Design (architecture, agent workflow, ERD, API outline):
 | 1 | Foundation: skeleton, Docker, 38-table schema + migration, auth, roles, CI | Done |
 | 2 | Medicine, ATC, disease and treatment APIs; version history; seed data (14 ATC groups) | Done |
 | 3 | Agent pipeline, source manager, review queue, audit, sample daily run | Done |
-| 4 | Subscriptions, push/email, recall fast lane (15-minute target) | Next |
-| 5 | AI assistant (RAG, Professional/Public modes, guardrails) | |
+| 4 | Subscriptions, push/email, recall fast lane (15-minute target) | Done |
+| 5 | AI assistant (RAG, Professional/Public modes, guardrails) | Next |
 | 6 | Next.js web + admin, React Native app | |
 | 7 | Pharmacy stock (FEFO), final tests, deployment docs | |
 
@@ -32,10 +32,11 @@ backend/            FastAPI API and the agent worker
   app/services/     medicine versioning and review logic, language and mode helpers
   app/agents/       agent specs, versioned prompts (prompts/*.md), tools, Claude client, fake LLM
   app/pipeline/     fetchers, LangGraph graph, nodes (one per agent), runner CLI, sample data
-  app/worker.py     scheduler: 06:00 daily run and 10-minute recall lane
+  app/notify/       subscription matching, fan-out, push (Expo) and email (SMTP) delivery
+  app/worker.py     scheduler: 06:00 daily run, 10-minute recall lane, 1-minute delivery
   app/seed/         starter data (ATC tree, 93 medicines, diseases, guides, sources) and loader
   app/cli/          admin commands
-  alembic/          migrations (0001 initial schema, 0002 pipeline text columns)
+  alembic/          migrations (0001 initial schema, 0002 pipeline text, 0003 delivery)
   tests/            pytest suite, runs real migrations against PostgreSQL
 docs/sample-run/    logs and digest output from the offline sample run
 docker-compose.yml  Postgres + pgvector, Redis, MinIO, API, worker
@@ -116,6 +117,32 @@ python -m app.pipeline.runner --kind daily --fixtures app/pipeline/sample_data -
 
 Drop `MEDIGUIDE_LLM_PROVIDER=fake` to run the same documents through Claude.
 
+## Alerts and subscriptions
+
+Users subscribe in `/api/v1/me/subscriptions` to an **ATC group** (any level: `C` matches every
+cardiovascular item, `C08CA` only dihydropyridines), a **brand**, a **disease** (ICD-11 code;
+`BA00` also matches `BA00.x`) or a **manufacturer**, on any of `push`, `email` and `in_app`, and
+can ask for urgent items only. A recall of a generic medicine also reaches subscribers to each of
+its brands.
+
+When an item is published (by the gate or by a pharmacist approving it), MediGuide works out who
+matches and queues one notification per user and channel. Delivery then runs straight away at
+the end of the pipeline run, and a delivery job every minute retries anything left: urgent items
+go first, failures back off (30 s, 1, 2, 4 min for urgent; longer otherwise) and stop after 5
+tries. A device token that the push service reports as unregistered is deleted. If a pharmacist
+retracts an urgent item, anything not yet sent about it is cancelled. Several workers can run
+delivery at once: rows are claimed with `SKIP LOCKED`.
+
+Push goes through the **Expo push service** (for the React Native app in step 6); email through
+**SMTP**. Both default to log-only senders, so nothing leaves a development machine until
+`MEDIGUIDE_PUSH_PROVIDER=expo` and `MEDIGUIDE_EMAIL_PROVIDER=smtp` are set.
+
+**15-minute recall target.** The recall lane polls every 10 minutes, the run takes a minute or
+two, and delivery starts as soon as the run publishes. The worker logs a warning at start-up if
+the poll interval leaves less than 3 minutes of the target. Tests measure time from first fetching
+a recall to sending its push. Recalls held for a pharmacist (for example from a secondary source)
+wait for that review, by design.
+
 ## How medicine changes work
 
 Live records are never edited directly. `POST /api/v1/medicines` and `PUT /api/v1/medicines/{id}`
@@ -145,6 +172,9 @@ must cite a source and a verified date, or the proposal is rejected.
 | `GET/POST /sources`, `GET/PATCH /sources/{id}`, `POST /sources/{id}/test` | admin | Source manager |
 | `POST /pipeline/runs` | admin | Start a daily or recall run |
 | `GET /pipeline/runs`, `/pipeline/runs/{id}` | reviewer, admin | Run history and audit trail |
+| `GET/POST /me/subscriptions`, `PATCH/DELETE /me/subscriptions/{id}` | signed in | Alert subscriptions |
+| `POST /me/devices`, `DELETE /me/devices?token=` | signed in | Register or remove a push token |
+| `GET /me/notifications?unread=`, `POST /me/notifications/{id}/read` | signed in | In-app alert feed |
 
 Text comes back in Khmer when `Accept-Language: km` (or `?lang=km`) is sent and a Khmer value
 exists; otherwise English.
@@ -194,6 +224,13 @@ alembic check             # models and migrations agree
 | `ANTHROPIC_API_KEY` | none | Claude API key for the agents (or use `ant auth login` locally) |
 | `MEDIGUIDE_LLM_PROVIDER` | `anthropic` | `fake` = offline deterministic stand-in for tests only |
 | `MEDIGUIDE_LLM_MODEL` | `claude-opus-5-5` | Model for the agents |
+| `MEDIGUIDE_PUSH_PROVIDER` | `log` | `expo` to send real push notifications |
+| `MEDIGUIDE_EXPO_ACCESS_TOKEN` | none | Optional, if push security is on in Expo |
+| `MEDIGUIDE_EMAIL_PROVIDER` | `log` | `smtp` to send real email |
+| `MEDIGUIDE_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_STARTTLS` | localhost:587 | SMTP server |
+| `MEDIGUIDE_EMAIL_FROM` | placeholder | Sender address for alerts |
+| `MEDIGUIDE_APP_BASE_URL` | `http://localhost:3000` | Links in emails |
+| `MEDIGUIDE_ALERT_TARGET_MINUTES` | `15` | Used for the start-up budget check |
 
 ## Roles
 

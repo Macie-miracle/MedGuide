@@ -4,11 +4,19 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core import audit
-from app.models import NewsItem, ReviewTask
-from app.models.enums import ActorType, NewsStatus, ReviewReason, ReviewStatus
+from app.models import NewsItem, Notification, ReviewTask
+from app.models.enums import (
+    ActorType,
+    NewsStatus,
+    NotificationStatus,
+    ReviewReason,
+    ReviewStatus,
+)
+from app.notify.matching import queue_for_item
 from app.schemas.pipeline import NewsEditIn
 
 ENTITY = "news_item"
@@ -48,20 +56,31 @@ def decide(
         action = "news.confirm" if approve else "news.retract"
         if not approve:
             news.status = NewsStatus.rejected
+            # Stop anything not yet sent about a retracted item.
+            db.execute(
+                update(Notification)
+                .where(
+                    Notification.news_item_id == news.id,
+                    Notification.status == NotificationStatus.queued,
+                )
+                .values(status=NotificationStatus.failed, last_error="retracted by reviewer")
+            )
     else:
         action = "news.publish" if approve else "news.reject"
         news.status = NewsStatus.published if approve else NewsStatus.rejected
         if approve:
             news.published_at = now
-            if news.is_urgent:
-                audit.record(
-                    db,
-                    actor_type=ActorType.user,
-                    actor=str(reviewer_id),
-                    action="alert.queued",
-                    entity_type=ENTITY,
-                    entity_id=news.id,
-                )
+            db.flush()
+            queued = queue_for_item(db, news)
+            audit.record(
+                db,
+                actor_type=ActorType.user,
+                actor=str(reviewer_id),
+                action="alert.queued",
+                entity_type=ENTITY,
+                entity_id=news.id,
+                output={"notifications": queued},
+            )
     task.status = (
         (ReviewStatus.edited if changed else ReviewStatus.approved)
         if approve

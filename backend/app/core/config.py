@@ -33,6 +33,22 @@ class Settings(BaseSettings):
     fetch_timeout_seconds: float = 20.0
     corroboration_days: int = 14
 
+    # Notifications (step 4). "log" providers only write to the log: for development and tests.
+    app_base_url: str = "http://localhost:3000"
+    push_provider: str = "log"  # "expo" in production
+    expo_push_url: str = "https://exp.host/--/api/v2/push/send"
+    expo_access_token: str | None = None
+    email_provider: str = "log"  # "smtp" in production
+    smtp_host: str = "localhost"
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_starttls: bool = True
+    email_from: str = "MediGuide <alerts@mediguide.example>"
+    notify_max_attempts: int = 5
+    deliver_every_minutes: int = 1
+    alert_target_minutes: int = 15
+
     s3_endpoint: str = "http://localhost:9000"
     s3_bucket: str = "mediguide"
 
