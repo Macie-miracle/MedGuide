@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -64,6 +65,22 @@ class Settings(BaseSettings):
     s3_bucket: str = "mediguide"
 
     cors_origins: list[str] = ["http://localhost:3000"]
+
+    @model_validator(mode="after")
+    def _safe_in_production(self) -> "Settings":
+        """Refuse to start a production server with development settings."""
+        if self.env != "production":
+            return self
+        problems = []
+        if self.jwt_secret == "change-me-in-production" or len(self.jwt_secret) < 32:
+            problems.append("MEDIGUIDE_JWT_SECRET must be a random value of 32+ characters")
+        if self.llm_provider == "fake":
+            problems.append("MEDIGUIDE_LLM_PROVIDER=fake is for tests only")
+        if any("localhost" in o for o in self.cors_origins):
+            problems.append("MEDIGUIDE_CORS_ORIGINS must list your real web origins")
+        if problems:
+            raise ValueError("Unsafe production settings: " + "; ".join(problems))
+        return self
 
 
 @lru_cache

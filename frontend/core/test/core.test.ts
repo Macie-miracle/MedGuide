@@ -7,6 +7,8 @@ import {
   canUseProfessionalMode,
   createClient,
   formatDate,
+  isIsoDate,
+  productName,
   label,
   messages,
   t,
@@ -150,5 +152,45 @@ describe("client", () => {
     const api = createClient({ baseUrl: "/api/mg", fetch, lang: () => "en" });
     await api.reviewTasks();
     expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe("/api/mg/review/tasks?status=open");
+  });
+});
+
+describe("stock client", () => {
+  it("sends FEFO dispense and threshold writes with the right method and body", async () => {
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    const fetchMock = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        method: init?.method ?? "GET",
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      return jsonResponse(200, { items: [] });
+    });
+    const api = createClient({ baseUrl: "/api/mg", fetch: fetchMock as typeof fetch, lang: () => "km" });
+    await api.dispense("p1", "prod1", 3);
+    await api.setThreshold("p1", "prod1", 10, 60);
+    await api.stock("p1", "low_stock");
+    expect(calls[0]).toEqual({
+      url: "/api/mg/pharmacies/p1/dispense",
+      method: "POST",
+      body: { product_id: "prod1", quantity: 3 },
+    });
+    expect(calls[1]).toMatchObject({
+      url: "/api/mg/pharmacies/p1/thresholds/prod1",
+      method: "PUT",
+      body: { min_quantity: 10, near_expiry_days: 60 },
+    });
+    expect(calls[2].url).toBe("/api/mg/pharmacies/p1/stock?flag=low_stock&lang=km");
+  });
+});
+
+describe("stock formatting", () => {
+  it("names a product and validates ISO dates", () => {
+    expect(
+      productName({ generic_name: "metformin", brand_name: null, strength: "500 mg", dosage_form: "film_coated_tablet" }),
+    ).toBe("metformin 500 mg film coated tablet");
+    expect(isIsoDate("2027-02-28")).toBe(true);
+    expect(isIsoDate("2027-02-30")).toBe(false);
+    expect(isIsoDate("28/02/2027")).toBe(false);
   });
 });

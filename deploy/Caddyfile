@@ -1,0 +1,11 @@
+# Caddy gets and renews HTTPS certificates automatically for both names.
+{$WEB_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# The phone app calls the API directly; the web app goes through its own server.
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:8000
+}

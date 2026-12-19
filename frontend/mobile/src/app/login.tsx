@@ -19,7 +19,8 @@ export default function Login() {
     try {
       if (kind === "register") await app.register(email.trim(), password, name);
       else await app.signIn(email.trim(), password);
-      router.back();
+      if (router.canGoBack()) router.back();
+      else router.replace("/");
     } catch (e) {
       setError(e);
     } finally {
