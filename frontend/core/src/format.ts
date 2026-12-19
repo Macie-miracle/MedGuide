@@ -74,3 +74,21 @@ export const isAdmin = (u: User | null | undefined) => hasRole(u);
 /** Professional mode is open to verified professionals, reviewers and admins. */
 export const canUseProfessionalMode = (u: User | null | undefined) =>
   hasRole(u, "professional", "pharmacist_reviewer");
+
+/** "metformin (Glucophage) 500 mg tablet" for a stock product. */
+export function productName(p: {
+  generic_name: string | null;
+  brand_name: string | null;
+  strength: string;
+  dosage_form: string;
+}): string {
+  const brand = p.brand_name ? ` (${p.brand_name})` : "";
+  return `${p.generic_name ?? "?"}${brand} ${p.strength} ${p.dosage_form.replace(/_/g, " ")}`;
+}
+
+/** True for a real calendar date written as YYYY-MM-DD (what the stock API expects). */
+export function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}

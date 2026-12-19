@@ -12,6 +12,7 @@ from app.api.v1 import (
     pipeline,
     review,
     sources,
+    stock,
     treatments,
 )
 from app.core.config import get_settings
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
         digest,
         me,
         assistant,
+        stock,
     ):
         app.include_router(module.router, prefix="/api/v1")
     return app

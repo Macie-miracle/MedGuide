@@ -80,6 +80,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Production image builds
+        working-directory: .
+        run: docker build -f frontend/web/Dockerfile -t mediguide-web frontend
+      - name: Production compose file is valid
+        working-directory: .
+        run: |
+          cp deploy/.env.example deploy/.env
+          POSTGRES_PASSWORD=ci docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env config -q
 
   frontend-mobile:
     runs-on: ubuntu-latest

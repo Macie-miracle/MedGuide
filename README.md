@@ -19,7 +19,7 @@ Design (architecture, agent workflow, ERD, API outline):
 | 4 | Subscriptions, push/email, recall fast lane (15-minute target) | Done |
 | 5 | AI assistant (RAG, Professional/Public modes, guardrails) | Done |
 | 6 | Next.js web + admin, React Native (Expo) app | Done |
-| 7 | Pharmacy stock (FEFO), final tests, deployment docs | Next |
+| 7 | Pharmacy stock (FEFO), final tests, deployment docs | Done |
 
 ## Layout
 
@@ -44,6 +44,8 @@ frontend/core/      shared TypeScript: API client, types, English/Khmer strings,
 frontend/web/       Next.js web app + admin (review queue, sources, pipeline runs)
 frontend/mobile/    Expo React Native app (iOS, Android), push notifications
 docs/sample-run/    logs and digest output from the offline sample run
+docs/deployment.md  production deployment, backups, phone app release, launch checklist
+deploy/             production Docker Compose, Caddy (HTTPS), env template, backup script
 docker-compose.yml  Postgres + pgvector, Redis, MinIO, API, worker
 .github/workflows/  CI: backend lint/tests/migration check/Docker build; frontend lint/types/tests/builds
 ```
@@ -114,8 +116,19 @@ For a phone on the same network, add the web/Expo origins to `MEDIGUIDE_CORS_ORI
 Screens: Home (daily digest and alerts), Search (filters, A to Z, interaction checker),
 ATC browser, Medicine detail (with version history), Diseases and treatments, Patient-type
 guides, Trends (charts with a table view), AI assistant, Settings and notifications, and for
-reviewers and admins the Review queue, Source manager and Pipeline runs. Pharmacy stock is a
-placeholder until step 7.
+reviewers and admins the Review queue, Source manager and Pipeline runs.
+
+**Pharmacy stock.** Pharmacy owners and staff receive batches (batch number, expiry,
+quantity), dispense, adjust counts and write off expired stock. Dispensing always takes the
+batch that expires first and never uses expired stock; two tills cannot oversell a batch
+(rows are locked during a change). The stock list flags expired, expiring-soon (90 days by
+default), below-minimum and recalled items; a recall flag links to the published recall
+notice. The phone app covers the counter tasks; members and minimums are managed on the web.
+
+## Deploying
+
+See [docs/deployment.md](docs/deployment.md): one-server Docker Compose with automatic HTTPS,
+backups, the phone app release and a launch checklist.
 
 ## Daily agent pipeline
 
@@ -266,6 +279,12 @@ must cite a source and a verified date, or the proposal is rejected.
 | `POST /assistant/ask` | anyone | Ask the assistant; body `question`, optional `mode`, `lang`, `session_id`, `history` |
 | `GET /assistant/sessions`, `GET/DELETE /assistant/sessions/{id}` | signed in | Stored chats (with consent) |
 | `GET /me/consents`, `POST/DELETE /me/consents/{kind}` | signed in | Consents, including chat history |
+| `GET /products?q=` | signed in | Products to pick when receiving stock |
+| `GET/POST /pharmacies`, `GET/PATCH /pharmacies/{id}` | members (open: professional+) | Pharmacies you belong to; the creator becomes owner |
+| `POST /pharmacies/{id}/members`, `DELETE .../members/{user_id}` | owner | Add staff or owners by email |
+| `GET /pharmacies/{id}/stock?flag=` | members | Stock by product, batches in FEFO order, flags: expired, near_expiry, low_stock, recall |
+| `POST /pharmacies/{id}/receive`, `/dispense`, `/batches/{b}/adjust`, `/write-off-expired` | members | Every change is a movement row plus an audit row |
+| `GET /pharmacies/{id}/movements`, `PUT .../thresholds/{product_id}` | members, owner | Stock history; low-stock minimum and near-expiry window |
 
 Text comes back in Khmer when `Accept-Language: km` (or `?lang=km`) is sent and a Khmer value
 exists; otherwise English.
@@ -309,6 +328,7 @@ npm ci && npm run typecheck && npm test   # web and mobile also: npm run lint
 | --- | --- | --- |
 | `MEDIGUIDE_DATABASE_URL` | local Postgres | SQLAlchemy URL (`postgresql+psycopg://...`) |
 | `MEDIGUIDE_REDIS_URL` | `redis://localhost:6379/0` | Queues and cache |
+| `MEDIGUIDE_ENV` | `development` | `production` turns on start-up safety checks (secret, LLM, CORS) |
 | `MEDIGUIDE_JWT_SECRET` | dev placeholder | **Must** be set to a long random value outside development |
 | `MEDIGUIDE_ACCESS_TOKEN_MINUTES` | `15` | Access token lifetime |
 | `MEDIGUIDE_REFRESH_TOKEN_DAYS` | `30` | Refresh token lifetime |

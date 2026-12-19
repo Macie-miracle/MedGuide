@@ -545,3 +545,56 @@ table.data th {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Pharmacy stock. Status badges always carry an icon and a word, never colour alone. */
+.badge.flag-expired,
+.badge.flag-recall {
+  background: var(--urgent-bg);
+  color: var(--urgent-fg);
+}
+.badge.flag-near_expiry,
+.badge.flag-low_stock {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+.table-scroll {
+  overflow-x: auto;
+}
+table.data .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+table.data tr.detail > td {
+  background: var(--surface-2, #f7f9fa);
+}
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.pick-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  font: inherit;
+  cursor: pointer;
+}
+.pick-list button:hover,
+.pick-list button:focus-visible {
+  background: #eef4fb;
+}
+ul.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}

@@ -489,3 +489,108 @@ export interface PipelineRun {
 export interface ApiErrorBody {
   detail?: unknown;
 }
+
+// --- Pharmacy stock (step 7) ---------------------------------------------------------------
+export type PharmacyRole = "owner" | "staff";
+export type StockFlag = "expired" | "near_expiry" | "low_stock" | "recall";
+export type BatchState = "ok" | "near_expiry" | "expired";
+export type MovementReason = "receive" | "dispense" | "adjust" | "expire" | "recall_return";
+
+export interface Pharmacy {
+  id: string;
+  name: string;
+  licence_no: string | null;
+  address: string | null;
+  my_role: PharmacyRole | null;
+}
+
+export interface PharmacyMemberInfo {
+  user_id: string;
+  email: string;
+  role: PharmacyRole;
+}
+
+export interface PharmacyDetail extends Pharmacy {
+  members: PharmacyMemberInfo[];
+}
+
+export interface ProductLabel {
+  product_id: string;
+  medicine_id: string;
+  generic_name: string | null;
+  brand_name: string | null;
+  dosage_form: string;
+  strength: string;
+  route: string;
+}
+
+export interface StockBatchInfo {
+  id: string;
+  batch_no: string;
+  expiry_date: string;
+  quantity: number;
+  received_at: string | null;
+  days_to_expiry: number;
+  state: BatchState;
+}
+
+export interface StockRecall {
+  news_item_id: string;
+  headline: string | null;
+  brand_name: string | null;
+  source_url: string;
+  published_at: string | null;
+}
+
+export interface StockRow extends ProductLabel {
+  on_hand: number;
+  expired_quantity: number;
+  min_quantity: number;
+  near_expiry_days: number;
+  next_expiry: string | null;
+  batches: StockBatchInfo[];
+  flags: StockFlag[];
+  recalls: StockRecall[];
+}
+
+export interface StockReport {
+  pharmacy: Pharmacy;
+  as_of: string;
+  counts: Record<StockFlag, number>;
+  items: StockRow[];
+  disclaimer: string;
+}
+
+export interface DispenseResult {
+  dispensed: number;
+  from_batches: {
+    batch_id: string;
+    batch_no: string;
+    expiry_date: string;
+    quantity: number;
+    left_in_batch: number;
+  }[];
+}
+
+export interface WriteOffResult {
+  units: number;
+  items: (ProductLabel & { batch_id: string; batch_no: string; expiry_date: string; units: number })[];
+}
+
+export interface StockMovementInfo extends ProductLabel {
+  id: string;
+  at: string;
+  reason: MovementReason;
+  qty_delta: number;
+  batch_id: string;
+  batch_no: string;
+  expiry_date: string;
+  by: string | null;
+}
+
+export interface ReceiveInput {
+  product_id: string;
+  batch_no: string;
+  expiry_date: string;
+  quantity: number;
+}
