@@ -18,8 +18,8 @@ Design (architecture, agent workflow, ERD, API outline):
 | 3 | Agent pipeline, source manager, review queue, audit, sample daily run | Done |
 | 4 | Subscriptions, push/email, recall fast lane (15-minute target) | Done |
 | 5 | AI assistant (RAG, Professional/Public modes, guardrails) | Done |
-| 6 | Next.js web + admin, React Native app | Next |
-| 7 | Pharmacy stock (FEFO), final tests, deployment docs | |
+| 6 | Next.js web + admin, React Native (Expo) app | Done |
+| 7 | Pharmacy stock (FEFO), final tests, deployment docs | Next |
 
 ## Layout
 
@@ -40,9 +40,12 @@ backend/            FastAPI API and the agent worker
   alembic/          migrations (0001 initial schema, 0002 pipeline text, 0003 delivery,
                     0004 assistant)
   tests/            pytest suite, runs real migrations against PostgreSQL
+frontend/core/      shared TypeScript: API client, types, English/Khmer strings, labels, formatting
+frontend/web/       Next.js web app + admin (review queue, sources, pipeline runs)
+frontend/mobile/    Expo React Native app (iOS, Android), push notifications
 docs/sample-run/    logs and digest output from the offline sample run
 docker-compose.yml  Postgres + pgvector, Redis, MinIO, API, worker
-.github/workflows/  CI: lint, tests, migration drift check, Docker build
+.github/workflows/  CI: backend lint/tests/migration check/Docker build; frontend lint/types/tests/builds
 ```
 
 ## Run locally with Docker
@@ -68,6 +71,51 @@ codes, 8 disease pages, 12 treatment methods, 12 patient-type guides and 6 refer
 with an open review task, so a pharmacist-reviewer must check each one against its cited label
 before it is published. Legal status values and ICD-11 codes also need checking against Cambodia
 DDF registration and the WHO ICD-11 browser.
+
+### Demo data for the apps
+
+```bash
+python -m app.seed.demo   # refuses to run when MEDIGUIDE_ENV=production
+```
+
+Publishes the starter set, approves the sample sources, runs one offline pipeline pass with
+sample feeds (no network, no API key) and builds the assistant index. It also creates four demo
+users, all with the password `demo-password-123`: `admin@demo.mediguide`,
+`reviewer@demo.mediguide`, `pro@demo.mediguide` and `public@demo.mediguide`.
+
+## Web and mobile apps
+
+Both apps use the shared code in `frontend/core`. Needs Node 22.
+
+**Web** (`frontend/web`, Next.js). The browser never sees a token: sign-in goes through
+`/api/session`, which keeps the access and refresh tokens in httpOnly cookies, and every API
+call goes through `/api/mg/*`, which adds the token, refreshes it once when it expires, and
+rejects cross-site writes.
+
+```bash
+cd frontend/web
+cp .env.example .env.local      # MEDIGUIDE_API_URL=http://localhost:8000
+npm ci && npm run dev           # http://localhost:3000
+```
+
+**Mobile** (`frontend/mobile`, Expo). Tokens are kept in the device keychain (Expo SecureStore).
+The app registers for push after sign-in; a tapped alert opens the news item.
+
+```bash
+cd frontend/mobile
+npm ci
+EXPO_PUBLIC_API_URL=http://<your-computer-ip>:8000/api/v1 npx expo start
+```
+
+For real push notifications, create an EAS project (`npx eas init`), which fills
+`extra.eas.projectId` in `app.json`, and set `MEDIGUIDE_PUSH_PROVIDER=expo` on the API.
+For a phone on the same network, add the web/Expo origins to `MEDIGUIDE_CORS_ORIGINS`.
+
+Screens: Home (daily digest and alerts), Search (filters, A to Z, interaction checker),
+ATC browser, Medicine detail (with version history), Diseases and treatments, Patient-type
+guides, Trends (charts with a table view), AI assistant, Settings and notifications, and for
+reviewers and admins the Review queue, Source manager and Pipeline runs. Pharmacy stock is a
+placeholder until step 7.
 
 ## Daily agent pipeline
 
@@ -249,6 +297,12 @@ ruff check . && ruff format --check .
 alembic check             # models and migrations agree
 ```
 
+Frontend, in each of `frontend/core`, `frontend/web` and `frontend/mobile`:
+
+```bash
+npm ci && npm run typecheck && npm test   # web and mobile also: npm run lint
+```
+
 ## Environment variables
 
 | Variable | Default | Purpose |
@@ -277,6 +331,9 @@ alembic check             # models and migrations agree
 | `MEDIGUIDE_EMBEDDING_PROVIDER` | `hash` | `voyage` for Voyage AI embeddings (recommended in production) |
 | `MEDIGUIDE_VOYAGE_API_KEY`, `MEDIGUIDE_VOYAGE_MODEL` | none, `voyage-3.5` | Voyage AI settings |
 | `MEDIGUIDE_ASSISTANT_RATE_PER_MINUTE` | `20` | Questions per user or IP per minute |
+| `MEDIGUIDE_CORS_ORIGINS` | `["http://localhost:3000"]` | Browser origins allowed to call the API (JSON list) |
+| `MEDIGUIDE_API_URL` (web) | `http://localhost:8000` | Where the Next.js server reaches the API |
+| `EXPO_PUBLIC_API_URL` (mobile) | `extra.apiUrl` in `app.json` | API base URL for the app, including `/api/v1` |
 
 ## Roles
 
@@ -299,4 +356,7 @@ append-only `audit_event` table, which a database trigger protects from updates 
 - Review the assistant's Khmer emergency words and replies with a Khmer-speaking clinician.
 - Khmer summaries written by the Summarizer should be spot-checked by a Khmer-speaking pharmacist
   during the first weeks; the "Sponsored" label's Khmer wording is a draft.
+- The app's Khmer interface strings (`frontend/core/src/i18n.ts` and `labels.ts`) are drafts;
+  have a native speaker review them.
+- Set up an EAS project for push and store builds, and an SMTP account for email.
 - Check licence terms for the WHO ATC/DDD index and ICD-11 API before commercial use.
