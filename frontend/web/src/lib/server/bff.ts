@@ -50,16 +50,18 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /**
  * Cookies are sent with cross-site requests, so every state-changing call must carry our
  * custom header (a cross-site form cannot set one) and, when the browser sends Origin, come
- * from this site.
+ * from this site. Reverse proxies differ in which header carries the public host (GitHub
+ * Codespaces also rewrites Origin to match Host), so Origin may match either one. A cross-site
+ * page can set neither.
  */
 export function csrfOk(req: Request): boolean {
   if (SAFE_METHODS.has(req.method)) return true;
   if (req.headers.get(CSRF_HEADER) !== "1") return false;
   const origin = req.headers.get("origin");
   if (!origin) return true;
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  const hosts = [req.headers.get("x-forwarded-host"), req.headers.get("host")];
   try {
-    return new URL(origin).host === host;
+    return hosts.includes(new URL(origin).host);
   } catch {
     return false;
   }

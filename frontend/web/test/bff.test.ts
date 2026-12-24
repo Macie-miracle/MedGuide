@@ -47,6 +47,21 @@ describe("csrfOk", () => {
       csrfOk(req("DELETE", { "x-mediguide": "1", host: "app.test", origin: "http://app.test" })),
     ).toBe(true);
   });
+
+  it("accepts this site behind a proxy, whichever header has the public host", () => {
+    const proxied = (origin: string) =>
+      csrfOk(
+        req("POST", {
+          "x-mediguide": "1",
+          host: "localhost:3000",
+          "x-forwarded-host": "demo-3000.app.github.dev",
+          origin,
+        }),
+      );
+    expect(proxied("https://demo-3000.app.github.dev")).toBe(true);
+    expect(proxied("http://localhost:3000")).toBe(true);
+    expect(proxied("https://evil.test")).toBe(false);
+  });
 });
 
 describe("proxyAllowed", () => {

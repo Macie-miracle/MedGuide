@@ -9,6 +9,20 @@ Region: Cambodia + global. Languages: English and Khmer.
 Design (architecture, agent workflow, ERD, API outline):
 [MediGuide architecture and schema](https://claude.ai/artifact/BCHtDtDSVTB91Uc5sQweFW)
 
+## Try it in your browser
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Macie-miracle/MedGuide?quickstart=1)
+
+Click the button, sign in to GitHub and choose **Create codespace** (or **Resume**). The first
+start installs everything and takes several minutes; MediGuide then opens in a new tab. If the
+tab is blocked, open the **Ports** tab and click the globe next to port 3000.
+
+This is a private trial with demo data: only you can open its address, the medicines have not
+been reviewed by a pharmacist, and the AI assistant uses an offline stand-in. Sign in with
+`public@demo.mediguide`, `pro@demo.mediguide`, `reviewer@demo.mediguide` or
+`admin@demo.mediguide`; the password is `demo-password-123`. Keep port 3000 private, because
+these passwords are public. Stop the codespace at https://github.com/codespaces when you finish.
+
 ## Status
 
 | Step | Scope | Status |
@@ -45,6 +59,7 @@ frontend/web/       Next.js web app + admin (review queue, sources, pipeline run
 frontend/mobile/    Expo React Native app (iOS, Android), push notifications
 docs/sample-run/    logs and digest output from the offline sample run
 docs/deployment.md  production deployment, backups, phone app release, launch checklist
+.devcontainer/      one-click browser trial in GitHub Codespaces
 deploy/             production Docker Compose, Caddy (HTTPS), env template, backup script
 docker-compose.yml  Postgres + pgvector, Redis, MinIO, API, worker
 .github/workflows/  CI: backend lint/tests/migration check/Docker build; frontend lint/types/tests/builds
