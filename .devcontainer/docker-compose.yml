@@ -1,0 +1,26 @@
+# Services for the browser trial. db and redis share the app container's network, so the
+# default localhost settings work unchanged.
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/python:3.12
+    command: sleep infinity
+    volumes:
+      - ../..:/workspaces:cached
+
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    network_mode: service:app
+    environment:
+      POSTGRES_USER: mediguide
+      POSTGRES_PASSWORD: mediguide
+      POSTGRES_DB: mediguide
+    volumes: [db-data:/var/lib/postgresql/data]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    network_mode: service:app
+
+volumes:
+  db-data:

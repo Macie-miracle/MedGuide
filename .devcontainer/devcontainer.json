@@ -1,0 +1,21 @@
+// One-click browser trial (GitHub Codespaces): the web app, API and database with demo data.
+// The link is in README.md, "Try it in your browser". Ports stay private to the person who opens it.
+{
+  "name": "MediGuide demo",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "onCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "waitFor": "postStartCommand",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "MediGuide web app", "onAutoForward": "openBrowser" },
+    "8000": { "label": "MediGuide API", "onAutoForward": "silent" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" }
+}

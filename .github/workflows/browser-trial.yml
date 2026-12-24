@@ -1,0 +1,24 @@
+name: Browser trial
+
+# Starts the Codespaces trial the way GitHub does, then signs in through the web app.
+on:
+  pull_request:
+    paths: [".devcontainer/**", ".github/workflows/browser-trial.yml"]
+  workflow_dispatch:
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create and start the trial
+        run: npx --yes @devcontainers/cli@0.93.0 up --workspace-folder .
+      - name: Sign in with a demo account
+        run: |
+          npx --yes @devcontainers/cli@0.93.0 exec --workspace-folder . \
+            curl -fsS http://localhost:3000/api/session \
+            -H 'content-type: application/json' -H 'x-mediguide: 1' \
+            -H 'origin: http://localhost:3000' -H 'x-forwarded-host: demo-3000.app.github.dev' \
+            -d '{"email":"public@demo.mediguide","password":"demo-password-123"}' \
+            | tee /dev/stderr | grep -q '"email":"public@demo.mediguide"'
